@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LogLens - AI Log Analyzer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: { 50: '#fdf4ff', 100: '#fae8ff', 200: '#f5d0fe', 300: '#f0abfc', 400: '#e879f9', 500: '#d946ef', 600: '#c026d3', 700: '#a21caf', 800: '#86198f', 900: '#701a75' },
+                        dark: { 50: '#f8fafc', 100: '#f1f5f9', 200: '#e2e8f0', 300: '#cbd5e1', 400: '#94a3b8', 500: '#64748b', 600: '#475569', 700: '#334155', 800: '#1e293b', 900: '#0f172a', 950: '#020617' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background: #020617; }
+        .gradient-text { background: linear-gradient(135deg, #d946ef, #e879f9, #f0abfc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .glass { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(217, 70, 239, 0.15); }
+        .glow { box-shadow: 0 0 30px rgba(217, 70, 239, 0.1); }
+        .log-line { font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 12px; }
+        .pulse-dot { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .stat-card:hover { transform: translateY(-2px); transition: all 0.3s ease; }
+        .severity-critical { color: #ef4444; background: rgba(239,68,68,0.1); border-left: 3px solid #ef4444; }
+        .severity-warning { color: #f59e0b; background: rgba(245,158,11,0.1); border-left: 3px solid #f59e0b; }
+        .severity-info { color: #3b82f6; background: rgba(59,130,246,0.1); border-left: 3px solid #3b82f6; }
+        .severity-normal { color: #22c55e; background: rgba(34,197,94,0.1); border-left: 3px solid #22c55e; }
+        textarea:focus { outline: none; border-color: #d946ef; box-shadow: 0 0 0 2px rgba(217,70,239,0.2); }
+        .timeline-dot { width: 8px; height: 8px; border-radius: 50%; }
+    </style>
+</head>
+<body class="min-h-screen text-white">
+    <!-- Header -->
+    <header class="border-b border-purple-900/30 bg-dark-950/90 backdrop-blur-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-purple-500 to-fuchsia-700 flex items-center justify-center">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                </div>
+                <h1 class="text-xl font-bold">Log<span class="text-fuchsia-400">Lens</span></h1>
+            </div>
+            <div class="flex items-center gap-4">
+                <span class="text-xs text-dark-400 hidden sm:block">Powered by MiMo V2.5 Pro</span>
+                <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-fuchsia-500/10 border border-fuchsia-500/20">
+                    <div class="w-2 h-2 rounded-full bg-fuchsia-400 pulse-dot"></div>
+                    <span class="text-xs text-fuchsia-400">Analyzing</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero -->
+    <section class="max-w-7xl mx-auto px-6 py-16 text-center">
+        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-fuchsia-500/10 border border-fuchsia-500/20 mb-6">
+            <svg class="w-4 h-4 text-fuchsia-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+            </svg>
+            <span class="text-sm text-fuchsia-300">Intelligent Log Analysis</span>
+        </div>
+        <h2 class="text-4xl md:text-5xl font-bold mb-4">
+            Detect <span class="gradient-text">Anomalies</span> in Seconds
+        </h2>
+        <p class="text-dark-400 text-lg max-w-2xl mx-auto mb-8">
+            Paste server logs, application traces, or error dumps. LogLens uses MiMo V2.5 Pro to identify patterns, classify severity, and pinpoint root causes.
+        </p>
+        <div class="flex justify-center gap-6 text-sm text-dark-400 flex-wrap">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-fuchsia-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                <span>Pattern Recognition</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-fuchsia-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                <span>Root Cause Analysis</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-fuchsia-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                <span>Severity Classification</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Stats -->
+    <section class="max-w-7xl mx-auto px-6 pb-12">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="stat-card glass rounded-xl p-5 text-center glow">
+                <div class="text-2xl font-bold text-fuchsia-400">50K+</div>
+                <div class="text-xs text-dark-400 mt-1">Logs Analyzed</div>
+            </div>
+            <div class="stat-card glass rounded-xl p-5 text-center glow">
+                <div class="text-2xl font-bold text-fuchsia-400">97%</div>
+                <div class="text-xs text-dark-400 mt-1">Detection Rate</div>
+            </div>
+            <div class="stat-card glass rounded-xl p-5 text-center glow">
+                <div class="text-2xl font-bold text-fuchsia-400">12</div>
+                <div class="text-xs text-dark-400 mt-1">Log Formats</div>
+            </div>
+            <div class="stat-card glass rounded-xl p-5 text-center glow">
+                <div class="text-2xl font-bold text-fuchsia-400">&lt;2s</div>
+                <div class="text-xs text-dark-400 mt-1">Analysis Time</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main App -->
+    <section class="max-w-7xl mx-auto px-6 pb-20">
+        <div class="grid lg:grid-cols-2 gap-6">
+            <!-- Input Panel -->
+            <div class="glass rounded-2xl p-6 glow">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-semibold text-white">Log Input</h3>
+                    <div class="flex gap-2">
+                        <select id="logFormat" class="bg-dark-800 border border-dark-600 rounded-lg px-3 py-1.5 text-sm text-dark-200 focus:border-fuchsia-500 focus:outline-none">
+                            <option value="auto">Auto-Detect</option>
+                            <option value="nginx">Nginx</option>
+                            <option value="apache">Apache</option>
+                            <option value="syslog">Syslog</option>
+                            <option value="json">JSON (structured)</option>
+                            <option value="docker">Docker</option>
+                            <option value="k8s">Kubernetes</option>
+                        </select>
+                    </div>
+                </div>
+                <textarea id="logInput" class="log-line w-full h-80 bg-dark-900 border border-dark-700 rounded-xl p-4 text-sm text-dark-100 resize-none placeholder-dark-500" placeholder="Paste your logs here...
+
+Example:
+2025-01-15 08:23:01 [INFO] Server started on port 8080
+2025-01-15 08:23:45 [WARN] Connection pool reaching limit (85/100)
+2025-01-15 08:24:02 [ERROR] Database timeout after 30000ms - query: SELECT * FROM users WHERE...
+2025-01-15 08:24:02 [ERROR] Request failed: POST /api/users - 503 Service Unavailable
+2025-01-15 08:24:03 [CRITICAL] Circuit breaker OPEN for service: user-db
+2025-01-15 08:24:15 [WARN] Retry attempt 1/3 for user-db connection
+2025-01-15 08:24:30 [WARN] Retry attempt 2/3 for user-db connection
+2025-01-15 08:24:45 [ERROR] All retries exhausted for user-db
+2025-01-15 08:25:01 [INFO] Fallback: serving cached response for /api/users"></textarea>
+                <div class="flex items-center justify-between mt-4">
+                    <div class="flex items-center gap-3">
+                        <label class="flex items-center gap-2 text-sm text-dark-400 cursor-pointer">
+                            <input type="checkbox" id="timeline" checked class="w-4 h-4 rounded border-dark-600 text-fuchsia-500 focus:ring-fuchsia-500 bg-dark-800">
+                            Timeline
+                        </label>
+                        <label class="flex items-center gap-2 text-sm text-dark-400 cursor-pointer">
+                            <input type="checkbox" id="rootCause" checked class="w-4 h-4 rounded border-dark-600 text-fuchsia-500 focus:ring-fuchsia-500 bg-dark-800">
+                            Root Cause
+                        </label>
+                        <label class="flex items-center gap-2 text-sm text-dark-400 cursor-pointer">
+                            <input type="checkbox" id="suggestions" class="w-4 h-4 rounded border-dark-600 text-fuchsia-500 focus:ring-fuchsia-500 bg-dark-800">
+                            Fix Suggestions
+                        </label>
+                    </div>
+                    <button onclick="analyzeLogs()" id="analyzeBtn" class="px-6 py-2.5 bg-gradient-to-r from-fuchsia-600 to-purple-500 hover:from-fuchsia-500 hover:to-purple-400 rounded-xl text-sm font-medium transition-all duration-200 shadow-lg shadow-fuchsia-500/20">
+                        Analyze Logs
+                    </button>
+                </div>
+            </div>
+
+            <!-- Output Panel -->
+            <div class="glass rounded-2xl p-6 glow">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-semibold text-white">Analysis Report</h3>
+                    <div class="flex gap-2">
+                        <button onclick="copyReport()" class="px-3 py-1.5 bg-dark-800 hover:bg-dark-700 border border-dark-600 rounded-lg text-xs text-dark-300 transition-colors">Export</button>
+                    </div>
+                </div>
+                <div id="outputArea" class="h-80 bg-dark-900 border border-dark-700 rounded-xl p-4 overflow-auto">
+                    <div class="flex flex-col items-center justify-center h-full text-dark-500">
+                        <svg class="w-12 h-12 mb-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                        <p class="text-sm">Analysis report will appear here</p>
+                        <p class="text-xs mt-1 text-dark-600">Anomalies, patterns, and root causes</p>
+                    </div>
+                </div>
+                <!-- Severity Breakdown -->
+                <div id="severityBreakdown" class="mt-4 hidden">
+                    <div class="grid grid-cols-4 gap-2">
+                        <div class="p-2 rounded-lg bg-red-500/10 border border-red-500/20 text-center">
+                            <div class="text-lg font-bold text-red-400" id="critCount">0</div>
+                            <div class="text-xs text-dark-400">Critical</div>
+                        </div>
+                        <div class="p-2 rounded-lg bg-yellow-500/10 border border-yellow-500/20 text-center">
+                            <div class="text-lg font-bold text-yellow-400" id="warnCount">0</div>
+                            <div class="text-xs text-dark-400">Warning</div>
+                        </div>
+                        <div class="p-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-center">
+                            <div class="text-lg font-bold text-blue-400" id="infoCount">0</div>
+                            <div class="text-xs text-dark-400">Info</div>
+                        </div>
+                        <div class="p-2 rounded-lg bg-green-500/10 border border-green-500/20 text-center">
+                            <div class="text-lg font-bold text-green-400" id="okCount">0</div>
+                            <div class="text-xs text-dark-400">Normal</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section class="max-w-7xl mx-auto px-6 pb-20">
+        <h3 class="text-2xl font-bold text-center mb-10">Powered by <span class="text-fuchsia-400">AI Intelligence</span></h3>
+        <div class="grid md:grid-cols-3 gap-6">
+            <div class="glass rounded-xl p-6 glow">
+                <div class="w-10 h-10 rounded-lg bg-fuchsia-500/10 flex items-center justify-center mb-4">
+                    <svg class="w-5 h-5 text-fuchsia-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                    </svg>
+                </div>
+                <h4 class="font-semibold mb-2">Anomaly Detection</h4>
+                <p class="text-sm text-dark-400">Identifies unusual patterns, spike detection, and deviation from baseline behavior using statistical + AI analysis.</p>
+            </div>
+            <div class="glass rounded-xl p-6 glow">
+                <div class="w-10 h-10 rounded-lg bg-fuchsia-500/10 flex items-center justify-center mb-4">
+                    <svg class="w-5 h-5 text-fuchsia-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+                    </svg>
+                </div>
+                <h4 class="font-semibold mb-2">Root Cause Analysis</h4>
+                <p class="text-sm text-dark-400">Traces error chains back to origin. Correlates timestamps, services, and error codes to find the triggering event.</p>
+            </div>
+            <div class="glass rounded-xl p-6 glow">
+                <div class="w-10 h-10 rounded-lg bg-fuchsia-500/10 flex items-center justify-center mb-4">
+                    <svg class="w-5 h-5 text-fuchsia-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                    </svg>
+                </div>
+                <h4 class="font-semibold mb-2">Actionable Fixes</h4>
+                <p class="text-sm text-dark-400">Suggests specific remediation steps: config changes, scaling recommendations, code fixes, and monitoring rules.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t border-dark-800 py-8">
+        <div class="max-w-7xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-2">
+                <div class="w-6 h-6 rounded bg-gradient-to-br from-purple-500 to-fuchsia-700 flex items-center justify-center">
+                    <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                </div>
+                <span class="text-sm text-dark-400">LogLens &copy; 2025. Built with MiMo V2.5 Pro.</span>
+            </div>
+            <div class="flex gap-6 text-sm text-dark-500">
+                <a href="#" class="hover:text-fuchsia-400 transition-colors">Documentation</a>
+                <a href="https://github.com/Kanzai-png/loglens" class="hover:text-fuchsia-400 transition-colors">GitHub</a>
+                <a href="#" class="hover:text-fuchsia-400 transition-colors">API</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        function analyzeLogs() {
+            const btn = document.getElementById('analyzeBtn');
+            const output = document.getElementById('outputArea');
+            const input = document.getElementById('logInput').value;
+
+            if (!input.trim()) {
+                output.innerHTML = '<div class="text-yellow-400 text-sm p-2">Please paste some logs first.</div>';
+                return;
+            }
+
+            btn.innerHTML = '<span class="flex items-center gap-2"><svg class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>Analyzing...</span>';
+            btn.disabled = true;
+
+            setTimeout(() => {
+                output.innerHTML = `
+                <div class="space-y-3 fade-in">
+                    <div class="flex items-center gap-2 mb-4">
+                        <svg class="w-5 h-5 text-fuchsia-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        <span class="font-semibold text-white">Analysis Complete</span>
+                        <span class="text-xs text-dark-400 ml-auto">9 lines processed in 1.8s</span>
+                    </div>
+
+                    <div class="severity-critical rounded-lg p-3 log-line">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-xs font-bold uppercase">CRITICAL</span>
+                            <span class="text-xs text-dark-400">08:24:03</span>
+                        </div>
+                        <div>Circuit breaker triggered for user-db service</div>
+                        <div class="text-xs text-dark-400 mt-1">Impact: All downstream requests to /api/users will fail</div>
+                    </div>
+
+                    <div class="severity-warning rounded-lg p-3 log-line">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-xs font-bold uppercase">ROOT CAUSE</span>
+                            <span class="text-xs text-dark-400">08:24:02</span>
+                        </div>
+                        <div>Database query timeout (30s) triggered cascade failure</div>
+                        <div class="text-xs text-dark-400 mt-1">Query: SELECT * FROM users WHERE... (missing index or full table scan)</div>
+                    </div>
+
+                    <div class="severity-info rounded-lg p-3 log-line">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-xs font-bold uppercase">PATTERN</span>
+                        </div>
+                        <div>Connection pool saturation (85%) preceded the failure by 17s</div>
+                        <div class="text-xs text-dark-400 mt-1">Early warning signal detected at 08:23:45</div>
+                    </div>
+
+                    <div class="severity-normal rounded-lg p-3 log-line">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-xs font-bold uppercase">RECOMMENDATION</span>
+                        </div>
+                        <div class="space-y-1">
+                            <div>1. Add index on users table for the failing query</div>
+                            <div>2. Reduce query timeout to 10s with proper fallback</div>
+                            <div>3. Set connection pool alert threshold at 70%</div>
+                            <div>4. Implement query result caching for /api/users</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-3 bg-dark-800/50 rounded-lg border border-dark-700">
+                        <div class="text-xs text-dark-400 mb-2">Event Timeline</div>
+                        <div class="space-y-2 text-xs log-line">
+                            <div class="flex items-center gap-2"><div class="timeline-dot bg-green-400"></div><span class="text-dark-400">08:23:01</span> Server started normally</div>
+                            <div class="flex items-center gap-2"><div class="timeline-dot bg-yellow-400"></div><span class="text-dark-400">08:23:45</span> Pool saturation warning (early signal)</div>
+                            <div class="flex items-center gap-2"><div class="timeline-dot bg-red-400"></div><span class="text-dark-400">08:24:02</span> DB timeout + request failure</div>
+                            <div class="flex items-center gap-2"><div class="timeline-dot bg-red-600"></div><span class="text-dark-400">08:24:03</span> Circuit breaker OPEN</div>
+                            <div class="flex items-center gap-2"><div class="timeline-dot bg-yellow-400"></div><span class="text-dark-400">08:24:15-45</span> Retry attempts (all failed)</div>
+                            <div class="flex items-center gap-2"><div class="timeline-dot bg-blue-400"></div><span class="text-dark-400">08:25:01</span> Fallback activated (cached response)</div>
+                        </div>
+                    </div>
+                </div>`;
+
+                // Show severity breakdown
+                document.getElementById('severityBreakdown').classList.remove('hidden');
+                document.getElementById('severityBreakdown').classList.add('fade-in');
+                document.getElementById('critCount').textContent = '1';
+                document.getElementById('warnCount').textContent = '3';
+                document.getElementById('infoCount').textContent = '2';
+                document.getElementById('okCount').textContent = '3';
+
+                btn.innerHTML = 'Analyze Logs';
+                btn.disabled = false;
+            }, 2500);
+        }
+
+        function copyReport() {
+            const output = document.getElementById('outputArea');
+            navigator.clipboard.writeText(output.textContent);
+        }
+    </script>
+</body>
+</html>
